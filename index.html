@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UA LPG Bill Tracker</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fontawesome/6.4.0/css/all.min.css">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--primary:#1a56a0;--danger:#e53935;--success:#43a047;--warn:#fb8c00;--bg:#f4f6fb;--muted:#888;--radius:12px;--shadow:0 2px 12px rgba(0,0,0,0.10);}
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif;}
+body{background:var(--bg);}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1a56a0,#0d3362);}
+.login-card{background:#fff;border-radius:20px;padding:36px 28px;width:320px;box-shadow:0 8px 32px rgba(0,0,0,0.2);}
+.login-logo{text-align:center;margin-bottom:24px;}
+.login-logo h2{color:#1a56a0;font-size:1.3rem;}
+.login-logo p{color:var(--muted);font-size:.85rem;}
+.form-group{margin-bottom:16px;}
+.form-group label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:4px;}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:10px 14px;border:1.5px solid #dde1ea;border-radius:8px;font-size:.95rem;outline:none;}
+.btn{width:100%;padding:12px;border:none;border-radius:8px;font-size:1rem;cursor:pointer;}
+.btn-primary{background:#1a56a0;color:#fff;}
+.btn-secondary{background:#eee;color:#222;}
+.btn-success{background:var(--success);color:#fff;}
+.btn-danger{background:var(--danger);color:#fff;}
+.btn-warn{background:var(--warn);color:#fff;}
+.btn-sm{padding:6px 14px;width:auto;font-size:.85rem;border-radius:6px;}
+.msg{padding:10px 14px;border-radius:8px;margin-top:12px;font-size:.88rem;display:none;}
+.msg.error{background:#fdecea;color:var(--danger);display:block;}
+.msg.success{background:#e8f5e9;color:var(--success);display:block;}
+.app-header{background:#1a56a0;color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.app-header h1{font-size:1.05rem;}
+.user-avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid #fff;cursor:pointer;}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e0e4ef;display:flex;z-index:100;}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 4px;cursor:pointer;color:var(--muted);font-size:.68rem;gap:3px;}
+.nav-item.active{color:#1a56a0;}
+.nav-item i{font-size:1.3rem;}
+.content-area{padding:16px;padding-bottom:80px;}
+.card{background:#fff;border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:14px;}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;}
+.stat-card{background:#fff;border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow);border-left:4px solid #1a56a0;cursor:pointer;}
+.stat-card.warn{border-color:var(--warn);}
+.stat-card.ok{border-color:var(--success);}
+.card-title{font-size:.8rem;color:var(--muted);text-transform:uppercase;}
+.card-value{font-size:1.8rem;font-weight:700;color:#1a56a0;}
+.bill-item{background:#fff;border-radius:10px;padding:14px;box-shadow:var(--shadow);margin-bottom:10px;border-left:4px solid #1a56a0;cursor:pointer;}
+.bill-item.held{border-color:var(--warn);}
+.bill-item.completed{border-color:var(--success);}
+.bill-item.transit{border-color:#7c4dff;}
+.bill-header{display:flex;justify-content:space-between;align-items:flex-start;}
+.bill-no{font-weight:600;font-size:.95rem;}
+.badge{padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:600;}
+.badge-pending{background:#e3f2fd;color:#1565c0;}
+.badge-held{background:#fff3e0;color:#e65100;}
+.badge-completed{background:#e8f5e9;color:#2e7d32;}
+.badge-transit{background:#ede7f6;color:#4527a0;}
+.bill-meta{font-size:.78rem;color:var(--muted);margin-top:6px;}
+.bill-meta span{margin-right:12px;}
+.timeline{padding:8px 0;}
+.timeline-item{display:flex;gap:12px;margin-bottom:16px;}
+.timeline-dot{width:32px;height:32px;border-radius:50%;background:#1a56a0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:.7rem;font-weight:bold;flex-shrink:0;}
+.timeline-dot.held{background:var(--warn);}
+.timeline-dot.returned{background:var(--danger);}
+.timeline-dot.completed{background:var(--success);}
+.timeline-content{flex:1;}
+.timeline-action{font-weight:600;font-size:.9rem;}
+.timeline-meta{font-size:.78rem;color:var(--muted);margin-top:2px;}
+.timeline-days{font-size:.75rem;background:#e3f2fd;color:#1565c0;padding:2px 8px;border-radius:10px;display:inline-block;margin-top:4px;}
+.qr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.qr-sticker{text-align:center;border:1px dashed #ccc;padding:6px;border-radius:6px;}
+.qr-sticker img{width:80px;}
+.qr-sticker p{font-size:.6rem;margin-top:2px;word-break:break-all;}
+.profile-pic-wrap{text-align:center;margin-bottom:20px;}
+.profile-pic-wrap img{width:90px;height:90px;border-radius:50%;object-fit:cover;border:3px solid #1a56a0;}
+.profile-info{text-align:center;margin-bottom:20px;}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;display:none;align-items:flex-end;}
+.modal-overlay.active{display:flex;}
+.modal-sheet{background:#fff;border-radius:20px 20px 0 0;padding:24px 20px;width:100%;max-height:90vh;overflow-y:auto;}
+.modal-handle{width:40px;height:4px;background:#ddd;border-radius:2px;margin:0 auto 16px;}
+.modal-title{font-size:1.1rem;font-weight:700;margin-bottom:16px;color:#1a56a0;}
+.loader{text-align:center;padding:40px;color:var(--muted);}
+.loader i{font-size:2rem;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 20px;border-radius:20px;z-index:999;font-size:.88rem;display:none;}
+.divider{border:none;border-top:1px solid #eee;margin:16px 0;}
+.mt-2{margin-top:8px;}
+.mb-2{margin-bottom:8px;}
+.full-width{width:100%;}
+.flex-row{display:flex;gap:8px;}
+.flex-1{flex:1;}
+.cam-permission-box{background:#fff3e0;border:1px solid #fb8c00;border-radius:10px;padding:16px;text-align:center;margin-bottom:12px;}
+.cam-permission-box p{font-size:.85rem;color:#555;margin-bottom:10px;}
+.cam-permission-box b{color:#e65100;}
+.setup-box{max-width:420px;margin:60px auto;background:#fff;border-radius:14px;padding:24px;box-shadow:var(--shadow);}
+.setup-box h3{color:#1a56a0;margin-bottom:12px;}
+.setup-box input{width:100%;padding:10px;border:1.5px solid #dde1ea;border-radius:8px;margin-bottom:10px;}
+</style>
+</head>
+<body>
+
+<!-- One-time setup screen: enter your Apps Script Web App URL, saved locally in this browser -->
+<div id="setupSection" style="display:none">
+  <div class="setup-box">
+    <h3>Connect to your Apps Script API</h3>
+    <p style="font-size:.85rem;color:#888;margin-bottom:14px;">Paste your deployed Apps Script Web App URL (ends in <code>/exec</code>). This is saved only in this browser.</p>
+    <input type="text" id="setupUrl" placeholder="https://script.google.com/macros/s/XXXX/exec">
+    <button class="btn btn-primary" onclick="saveApiUrl()">Save & Continue</button>
+    <div id="setupMsg" class="msg"></div>
+  </div>
+</div>
+
+<div id="loginSection" style="display:none">
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="login-logo">
+        <h2>UA LPG</h2>
+        <p>Bill Tracking System</p>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="loginEmail" placeholder="your@email.com">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPass" placeholder="Password">
+      </div>
+      <button class="btn btn-primary" id="loginBtn" onclick="doLogin()">Sign In</button>
+      <div id="loginMsg" class="msg"></div>
+      <p style="text-align:center;margin-top:14px;font-size:.75rem;color:#aaa;cursor:pointer;" onclick="showSetup()">Change API URL</p>
+    </div>
+  </div>
+</div>
+
+<div id="mainSection" style="display:none">
+  <div class="app-header">
+    <div>
+      <h1 id="headerTitle">UA LPG Bill Tracker</h1>
+      <div style="font-size:.72rem;opacity:.8" id="headerDept"></div>
+    </div>
+    <img id="headerAvatar" class="user-avatar" src="https://ui-avatars.com/api/?name=User&background=1a56a0&color=fff" onclick="showPage('profile')">
+  </div>
+
+  <div class="content-area">
+
+    <div id="pageDashboard" class="tab-page">
+      <div class="stat-grid">
+        <div class="stat-card" onclick="filterBills('all')">
+          <div class="card-title">Total Bills</div>
+          <div class="card-value" id="statTotal">-</div>
+        </div>
+        <div class="stat-card warn" onclick="filterBills('held')">
+          <div class="card-title">On Hold</div>
+          <div class="card-value" id="statHeld">-</div>
+        </div>
+        <div class="stat-card" onclick="filterBills('inTransit')">
+          <div class="card-title">In Transit</div>
+          <div class="card-value" id="statTransit">-</div>
+        </div>
+        <div class="stat-card ok" onclick="filterBills('completed')">
+          <div class="card-title">Completed</div>
+          <div class="card-value" id="statDone">-</div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-size:.95rem;">Bills</h3>
+        <input type="text" id="searchBill" placeholder="Search..." style="padding:6px 12px;border:1.5px solid #dde1ea;border-radius:20px;font-size:.82rem;outline:none;width:140px;" oninput="searchBills(this.value)">
+      </div>
+      <div id="billList"><div class="loader"><i class="fa fa-spinner"></i></div></div>
+    </div>
+
+    <div id="pageScan" class="tab-page" style="display:none">
+      <div class="card">
+        <h3 style="margin-bottom:12px;color:#1a56a0">Scan Bill QR</h3>
+        <div id="scanResult" style="margin-bottom:10px;"></div>
+        <div id="scannerBox" style="min-height:280px;background:#000;border-radius:12px;overflow:hidden;">
+          <div id="qr-reader" style="width:100%;"></div>
+        </div>
+        <button class="btn btn-secondary" style="margin-top:10px;" onclick="restartMainScanner()">Restart Camera</button>
+      </div>
+    </div>
+
+    <div id="pageCreate" class="tab-page" style="display:none">
+      <div class="card">
+        <h3 style="margin-bottom:16px;color:#1a56a0">Create New Bill</h3>
+        <div class="form-group">
+          <label>QR Value (Scan) *</label>
+          <div class="flex-row">
+            <input type="text" id="createQR" placeholder="Scan QR on bill..." class="flex-1" readonly>
+            <button class="btn btn-primary btn-sm" onclick="startQRScanForCreate()">Scan</button>
+          </div>
+        </div>
+        <div class="form-group"><label>Bill No *</label><input type="text" id="createBillNo" placeholder="INV-2024-001"></div>
+        <div class="form-group"><label>Bill Receive Date *</label><input type="date" id="createDate"></div>
+        <div class="form-group"><label>Supplier Name *</label><input type="text" id="createSupplier" placeholder="Supplier name"></div>
+        <div class="form-group"><label>Bill Amount *</label><input type="number" id="createAmount" placeholder="0.00"></div>
+        <div class="form-group"><label>PO Number</label><input type="text" id="createPO" placeholder="PO-XXXX"></div>
+        <div class="form-group"><label>GRN Number</label><input type="text" id="createGRN" placeholder="GRN-XXXX"></div>
+        <div class="form-group"><label>SQC Number</label><input type="text" id="createSQC" placeholder="SQC-XXXX"></div>
+        <div class="form-group">
+          <label>Attach Bill (Optional)</label>
+          <input type="file" id="createFile" accept="image/*,application/pdf" onchange="previewFile(this)">
+          <div id="filePreview" style="margin-top:8px;"></div>
+        </div>
+        <button class="btn btn-primary" id="createBtn" onclick="submitCreateBill()">Create Bill</button>
+        <div id="createMsg" class="msg"></div>
+      </div>
+    </div>
+
+    <div id="pageQr" class="tab-page" style="display:none">
+      <div class="card">
+        <h3 style="margin-bottom:12px;color:#1a56a0">QR Management</h3>
+        <div class="flex-row mb-2">
+          <input type="number" id="qrCount" placeholder="How many QRs?" class="flex-1" style="padding:10px;border:1.5px solid #dde1ea;border-radius:8px;">
+          <button class="btn btn-primary btn-sm" onclick="genQRs()">Generate</button>
+        </div>
+        <div id="qrGenResult"></div>
+        <hr class="divider">
+        <h4 style="margin-bottom:8px;">Print Unused QRs</h4>
+        <button class="btn btn-secondary full-width" onclick="loadUnusedQRs()">Load Unused QRs</button>
+        <div id="unusedQRs" style="margin-top:12px;"></div>
+      </div>
+    </div>
+
+    <div id="pageProfile" class="tab-page" style="display:none">
+      <div class="card">
+        <div class="profile-pic-wrap">
+          <img id="profilePic" src="https://ui-avatars.com/api/?name=User&background=1a56a0&color=fff">
+          <div style="margin-top:8px;">
+            <label class="btn btn-secondary btn-sm" style="display:inline-block;cursor:pointer;">
+              Change Photo
+              <input type="file" accept="image/*" style="display:none" onchange="uploadProfilePic(this)">
+            </label>
+          </div>
+        </div>
+        <div class="profile-info">
+          <h3 id="profileName"></h3>
+          <p id="profileDept"></p>
+          <p id="profileEmail" style="font-size:.78rem;"></p>
+        </div>
+        <hr class="divider">
+        <h4 style="margin-bottom:12px;">Change Password</h4>
+        <div class="form-group"><label>Current Password</label><input type="password" id="oldPass" placeholder="Current password"></div>
+        <div class="form-group"><label>New Password</label><input type="password" id="newPass" placeholder="New password"></div>
+        <div class="form-group"><label>Confirm Password</label><input type="password" id="confPass" placeholder="Confirm new password"></div>
+        <button class="btn btn-primary" onclick="changePassword()">Update Password</button>
+        <div id="passMsg" class="msg"></div>
+        <hr class="divider">
+        <button class="btn btn-secondary" onclick="doLogout()">Sign Out</button>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="bottom-nav">
+    <div class="nav-item active" id="nav-dashboard" onclick="showPage('dashboard')"><i class="fa fa-chart-pie"></i>Dashboard</div>
+    <div class="nav-item" id="nav-scan" onclick="showPage('scan')"><i class="fa fa-qrcode"></i>Scan</div>
+    <div class="nav-item" id="nav-create" onclick="showPage('create')"><i class="fa fa-plus-circle"></i>New Bill</div>
+    <div class="nav-item" id="nav-qr" onclick="showPage('qr')"><i class="fa fa-tag"></i>QR Mgr</div>
+    <div class="nav-item" id="nav-profile" onclick="showPage('profile')"><i class="fa fa-user"></i>Profile</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="billDetailModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Bill Details</div>
+    <div id="billDetailContent"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="billActionModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="actionModalTitle">Bill Action</div>
+    <div id="billActionContent"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="qrScanModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Scan QR</div>
+    <div id="modalScanResult" style="margin-bottom:10px;"></div>
+    <div style="background:#000;border-radius:12px;overflow:hidden;min-height:260px;">
+      <div id="qr-reader-modal" style="width:100%;"></div>
+    </div>
+    <p style="font-size:.8rem;color:#888;text-align:center;margin-top:8px;">Point camera at the UALPG sticker</p>
+    <button class="btn btn-secondary mt-2" onclick="closeModal('qrScanModal')">Cancel</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var currentUser = null;
+var allBills = [];
+var fileData = null;
+var mainScanner = null;
+var modalScanner = null;
+var scannerRunning = false;
+var API_URL = '';
+var QR_CONFIG = { fps: 15, qrbox: { width: 230, height: 230 }, aspectRatio: 1.0 };
+
+// ── API BRIDGE (replaces google.script.run) ────────────────────────────
+function apiCall(op, params) {
+  var payload = Object.assign({ op: op }, params || {});
+  return fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // avoids CORS preflight
+    body: JSON.stringify(payload)
+  }).then(function (r) { return r.json(); });
+}
+
+// ── FIRST-RUN SETUP (stores your Apps Script URL in this browser) ──────
+function showSetup() {
+  document.getElementById('loginSection').style.display = 'none';
+  document.getElementById('mainSection').style.display = 'none';
+  document.getElementById('setupSection').style.display = '';
+  var saved = localStorage.getItem('ualpg_api_url');
+  if (saved) document.getElementById('setupUrl').value = saved;
+}
+function saveApiUrl() {
+  var url = document.getElementById('setupUrl').value.trim();
+  if (!url || url.indexOf('https://script.google.com') !== 0) {
+    showMsg('setupMsg', 'Please paste a valid Apps Script Web App URL.');
+    return;
+  }
+  localStorage.setItem('ualpg_api_url', url);
+  API_URL = url;
+  document.getElementById('setupSection').style.display = 'none';
+  var saved = loadSession();
+  if (saved) { currentUser = saved; initApp(); }
+  else { document.getElementById('loginSection').style.display = ''; }
+}
+function initBoot() {
+  var saved = localStorage.getItem('ualpg_api_url');
+  if (!saved) { showSetup(); return; }
+  API_URL = saved;
+  var user = loadSession();
+  if (user) { currentUser = user; initApp(); }
+  else { document.getElementById('loginSection').style.display = ''; }
+}
+
+// ── SCANNER ─────────────────────────────────────────────────────────
+function stopScanner(sc) {
+  if (!sc) return Promise.resolve();
+  return sc.stop().catch(function () {}).then(function () { return sc.clear().catch(function () {}); });
+}
+function doStartScanner(elementId, onSuccess, onError) {
+  var scanner = new Html5Qrcode(elementId);
+  scanner.start(
+    { facingMode: 'environment' },
+    QR_CONFIG,
+    onSuccess,
+    function () {}
+  ).catch(function () {
+    scanner.start(
+      { facingMode: 'user' },
+      QR_CONFIG,
+      onSuccess,
+      function () {}
+    ).catch(function (err2) { onError(err2); });
+  });
+  return scanner;
+}
+function startMainScanner() {
+  stopScanner(mainScanner).then(function () {
+    mainScanner = null;
+    scannerRunning = false;
+    var res = document.getElementById('scanResult');
+    if (res) res.innerHTML = '<div style="text-align:center;padding:10px;color:#888;font-size:.85rem;">Starting camera...</div>';
+    var el = document.getElementById('qr-reader');
+    if (!el) return;
+    el.innerHTML = '';
+    document.getElementById('scannerBox').style.display = '';
+    mainScanner = doStartScanner('qr-reader',
+      function (val) {
+        if (scannerRunning) return;
+        scannerRunning = true;
+        stopScanner(mainScanner).then(function () {
+          document.getElementById('scanResult').innerHTML = '<div class="msg success">QR Found: ' + val + ' - Loading bill...</div>';
+          apiCall('getBillByQR', { qrValue: val }).then(function (r) {
+            scannerRunning = false;
+            if (r.success) { setTimeout(function () { viewBill(val); }, 500); }
+            else { document.getElementById('scanResult').innerHTML = '<div class="msg error">' + r.message + '</div>'; }
+          });
+        });
+      },
+      function (err) {
+        var msg = String(err);
+        if (msg.indexOf('NotAllowed') > -1 || msg.indexOf('Permission') > -1) {
+          document.getElementById('scanResult').innerHTML =
+            '<div class="cam-permission-box"><b>Camera Permission Required</b>' +
+            '<p style="margin-top:8px;">Tap the lock/site-info icon in the address bar, set Camera to Allow, then tap Restart Camera.</p></div>';
+          document.getElementById('scannerBox').style.display = 'none';
+        } else {
+          document.getElementById('scanResult').innerHTML = '<div class="msg error">Camera error: ' + err + '</div>';
+        }
+      }
+    );
+    setTimeout(function () {
+      var r = document.getElementById('scanResult');
+      if (r && r.innerHTML.indexOf('Starting camera') > -1) r.innerHTML = '';
+    }, 2000);
+  });
+}
+function restartMainScanner() {
+  scannerRunning = false;
+  document.getElementById('scannerBox').style.display = '';
+  document.getElementById('scanResult').innerHTML = '';
+  startMainScanner();
+}
+function startQRScanForCreate() {
+  openModal('qrScanModal');
+  var el = document.getElementById('qr-reader-modal');
+  if (!el) return;
+  el.innerHTML = '';
+  document.getElementById('modalScanResult').innerHTML = '<div style="text-align:center;padding:8px;color:#888;font-size:.85rem;">Starting camera...</div>';
+  setTimeout(function () {
+    stopScanner(modalScanner).then(function () {
+      modalScanner = doStartScanner('qr-reader-modal',
+        function (val) {
+          stopScanner(modalScanner).then(function () {
+            modalScanner = null;
+            document.getElementById('createQR').value = val;
+            closeModal('qrScanModal');
+            showToast('QR scanned: ' + val);
+          });
+        },
+        function () {
+          document.getElementById('modalScanResult').innerHTML =
+            '<div class="cam-permission-box"><b>Camera Permission Required</b>' +
+            '<p style="margin-top:6px;">Please allow camera access in browser settings then try again.</p></div>';
+        }
+      );
+      setTimeout(function () {
+        var r = document.getElementById('modalScanResult');
+        if (r && r.innerHTML.indexOf('Starting camera') > -1) r.innerHTML = '';
+      }, 2000);
+    });
+  }, 400);
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────────
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  setTimeout(function () { t.style.display = 'none'; }, 2500);
+}
+function showMsg(id, msg, type) {
+  var el = document.getElementById(id);
+  el.className = 'msg ' + (type || 'error');
+  el.textContent = msg;
+}
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+  if (id === 'qrScanModal') { stopScanner(modalScanner).then(function () { modalScanner = null; }); }
+}
+window.addEventListener('load', function () {
+  var ms = document.querySelectorAll('.modal-overlay');
+  for (var i = 0; i < ms.length; i++) {
+    (function (m) { m.addEventListener('click', function (e) { if (e.target === m) closeModal(m.id); }); })(ms[i]);
+  }
+  initBoot();
+});
+
+// ── SESSION ─────────────────────────────────────────────────────────
+function saveSession(user) { try { sessionStorage.setItem('ualpg_user', JSON.stringify(user)); } catch (e) {} }
+function loadSession() { try { var u = sessionStorage.getItem('ualpg_user'); return u ? JSON.parse(u) : null; } catch (e) { return null; } }
+function clearSession() { try { sessionStorage.removeItem('ualpg_user'); } catch (e) {} }
+
+// ── AUTH ──────────────────────────────────────────────────────────────
+function doLogin() {
+  var email = document.getElementById('loginEmail').value.trim();
+  var pass = document.getElementById('loginPass').value;
+  if (!email || !pass) { showMsg('loginMsg', 'Please fill all fields.'); return; }
+  document.getElementById('loginBtn').textContent = 'Signing in...';
+  apiCall('login', { email: email, password: pass }).then(function (res) {
+    document.getElementById('loginBtn').textContent = 'Sign In';
+    if (res.success) { currentUser = res.user; saveSession(currentUser); initApp(); }
+    else { showMsg('loginMsg', res.message); }
+  }).catch(function (err) {
+    document.getElementById('loginBtn').textContent = 'Sign In';
+    showMsg('loginMsg', 'Error: ' + err.message);
+  });
+}
+function doLogout() {
+  currentUser = null; allBills = [];
+  clearSession();
+  stopScanner(mainScanner).then(function () { mainScanner = null; });
+  document.getElementById('loginSection').style.display = '';
+  document.getElementById('mainSection').style.display = 'none';
+  document.getElementById('loginEmail').value = '';
+  document.getElementById('loginPass').value = '';
+}
+function initApp() {
+  document.getElementById('loginSection').style.display = 'none';
+  document.getElementById('mainSection').style.display = '';
+  document.getElementById('headerDept').textContent = currentUser.dept;
+  if (currentUser.pic) {
+    document.getElementById('headerAvatar').src = currentUser.pic;
+    document.getElementById('profilePic').src = currentUser.pic;
+  }
+  document.getElementById('profileName').textContent = currentUser.name;
+  document.getElementById('profileDept').textContent = currentUser.dept;
+  document.getElementById('profileEmail').textContent = currentUser.email;
+  if (currentUser.role !== 'Admin') {
+    var q = document.getElementById('nav-qr');
+    if (q) q.style.display = 'none';
+  }
+  showPage('dashboard');
+}
+
+// ── NAVIGATION ──────────────────────────────────────────────────────
+function showPage(page) {
+  var ps = document.querySelectorAll('.tab-page');
+  for (var i = 0; i < ps.length; i++) ps[i].style.display = 'none';
+  var ns = document.querySelectorAll('.nav-item');
+  for (var i = 0; i < ns.length; i++) ns[i].classList.remove('active');
+  var pel = document.getElementById('page' + page.charAt(0).toUpperCase() + page.slice(1));
+  if (pel) pel.style.display = '';
+  var nel = document.getElementById('nav-' + page);
+  if (nel) nel.classList.add('active');
+  var titles = { dashboard: 'Dashboard', scan: 'Scan Bill', create: 'Create Bill', qr: 'QR Manager', profile: 'Profile' };
+  document.getElementById('headerTitle').textContent = titles[page] || page;
+  if (page === 'dashboard') {
+    loadDashboard();
+    stopScanner(mainScanner).then(function () { mainScanner = null; scannerRunning = false; });
+  } else if (page === 'scan') {
+    setTimeout(startMainScanner, 150);
+  } else {
+    stopScanner(mainScanner).then(function () { mainScanner = null; scannerRunning = false; });
+  }
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────
+function loadDashboard() {
+  apiCall('getDeptStats', { dept: currentUser.dept, role: currentUser.role }).then(function (s) {
+    document.getElementById('statTotal').textContent = s.total;
+    document.getElementById('statHeld').textContent = s.held;
+    document.getElementById('statTransit').textContent = s.inTransit;
+    document.getElementById('statDone').textContent = s.completed;
+  });
+  apiCall('getDeptBills', { dept: currentUser.dept, role: currentUser.role }).then(function (r) {
+    allBills = r.bills || [];
+    renderBillList(allBills);
+  });
+}
+function renderBillList(bills) {
+  var el = document.getElementById('billList');
+  if (!bills.length) { el.innerHTML = '<p style="text-align:center;padding:20px;color:#888">No bills found.</p>'; return; }
+  var html = '';
+  for (var i = 0; i < bills.length; i++) {
+    var b = bills[i];
+    var st = b.lastAction;
+    var cls = st === 'Held' ? 'held' : st === 'Completed' ? 'completed' : st === 'Sent' ? 'transit' : '';
+    var badge = st === 'Held' ? '<span class="badge badge-held">On Hold</span>'
+      : st === 'Completed' ? '<span class="badge badge-completed">Completed</span>'
+      : st === 'Sent' ? '<span class="badge badge-transit">In Transit</span>'
+      : '<span class="badge badge-pending">' + (st || 'Pending') + '</span>';
+    var dt = b.receiveDate ? new Date(b.receiveDate).toLocaleDateString('en-GB') : '';
+    html += '<div class="bill-item ' + cls + '" onclick="viewBill(\'' + b.qrValue + '\')">';
+    html += '<div class="bill-header"><div class="bill-no">' + (b.billNo || b.qrValue) + '</div>' + badge + '</div>';
+    html += '<div class="bill-meta"><span>' + (b.supplierName || '-') + '</span><span>Tk ' + Number(b.billAmount || 0).toLocaleString() + '</span></div>';
+    html += '<div class="bill-meta"><span>' + dt + '</span><span>' + (b.currentDept || b.initiatorDept) + '</span></div>';
+    html += '</div>';
+  }
+  el.innerHTML = html;
+}
+function filterBills(type) {
+  var f = [];
+  for (var i = 0; i < allBills.length; i++) {
+    var b = allBills[i];
+    if (type === 'all' || (type === 'held' && b.lastAction === 'Held') ||
+      (type === 'inTransit' && b.lastAction === 'Sent') ||
+      (type === 'completed' && b.lastAction === 'Completed')) f.push(b);
+  }
+  renderBillList(f);
+}
+function searchBills(q) {
+  if (!q) { renderBillList(allBills); return; }
+  q = q.toLowerCase();
+  var f = [];
+  for (var i = 0; i < allBills.length; i++) {
+    var b = allBills[i];
+    if ((b.billNo || '').toLowerCase().indexOf(q) > -1 ||
+      (b.supplierName || '').toLowerCase().indexOf(q) > -1 ||
+      (b.qrValue || '').toLowerCase().indexOf(q) > -1) f.push(b);
+  }
+  renderBillList(f);
+}
+
+// ── BILL DETAIL ───────────────────────────────────────────────────────
+function viewBill(qrValue) {
+  document.getElementById('billDetailContent').innerHTML = '<div class="loader"><i class="fa fa-spinner"></i></div>';
+  openModal('billDetailModal');
+  apiCall('getBillByQR', { qrValue: qrValue }).then(function (res) {
+    if (!res.success) { document.getElementById('billDetailContent').innerHTML = '<p>' + res.message + '</p>'; return; }
+    var b = res.bill;
+    var j = b.journey || [];
+    var jhtml = '';
+    for (var idx = 0; idx < j.length; idx++) {
+      var en = j[idx];
+      var prev = idx > 0 ? new Date(j[idx - 1].ActionDate) : null;
+      var curr = new Date(en.ActionDate);
+      var days = prev ? Math.round((curr - prev) / 86400000) : 0;
+      var dc = en.Action === 'Held' ? 'held' : en.Action === 'Returned' ? 'returned' : en.Action === 'Completed' ? 'completed' : '';
+      var ic = en.Action === 'Held' ? 'H' : en.Action === 'Returned' ? 'R' : en.Action === 'Completed' ? 'OK' : en.Action === 'Sent' ? '>' : 'IN';
+      jhtml += '<div class="timeline-item"><div class="timeline-dot ' + dc + '">' + ic + '</div><div class="timeline-content">';
+      jhtml += '<div class="timeline-action">' + en.Action + ' - ' + (en.ToDept || en.FromDept) + '</div>';
+      jhtml += '<div class="timeline-meta">By: ' + en.ActionBy + ' ' + new Date(en.ActionDate).toLocaleString('en-GB') + '</div>';
+      if (en.Remarks) jhtml += '<div class="timeline-meta">Note: ' + en.Remarks + '</div>';
+      if (days > 0) jhtml += '<div class="timeline-days">' + days + ' day(s) at this desk</div>';
+      jhtml += '</div></div>';
+    }
+    var thumb = b.DriveFileURL
+      ? '<a href="' + b.DriveFileURL + '" target="_blank"><div style="padding:8px;background:#e3f2fd;border-radius:8px;margin-bottom:8px;">View Attached Bill</div></a>' : '';
+    document.getElementById('billDetailContent').innerHTML =
+      '<div>' + thumb +
+      '<table style="width:100%;font-size:.85rem;border-collapse:collapse;">' +
+      '<tr><td style="color:#888;padding:4px 0;width:40%">Bill No</td><td><b>' + (b.BillNo || '-') + '</b></td></tr>' +
+      '<tr><td style="color:#888;padding:4px 0">Supplier</td><td>' + (b.SupplierName || '-') + '</td></tr>' +
+      '<tr><td style="color:#888;padding:4px 0">Amount</td><td>Tk ' + Number(b.BillAmount || 0).toLocaleString() + '</td></tr>' +
+      '<tr><td style="color:#888;padding:4px 0">PO No</td><td>' + (b.PONo || '-') + '</td></tr>' +
+      '<tr><td style="color:#888;padding:4px 0">GRN No</td><td>' + (b.GRNNo || '-') + '</td></tr>' +
+      '</table></div><hr class="divider">' +
+      '<h4 style="margin-bottom:12px;color:#1a56a0">Bill Journey</h4>' +
+      '<div class="timeline">' + jhtml + '</div><hr class="divider"><div id="actionButtons"></div>';
+    renderActionButtons(b, j);
+  });
+}
+function renderActionButtons(bill, journey) {
+  var last = journey.length ? journey[journey.length - 1] : null;
+  var cd = last ? (last.ToDept || last.FromDept) : bill.InitiatorDept;
+  var html = '<div class="flex-row" style="flex-wrap:wrap;gap:8px;">';
+  if (cd === currentUser.dept && last && last.Action !== 'Completed') {
+    html += '<button class="btn btn-primary btn-sm" onclick="doAction(\'' + bill.QR_Value + '\',\'send\')">Forward</button>';
+    html += '<button class="btn btn-warn btn-sm" onclick="doAction(\'' + bill.QR_Value + '\',\'hold\')">Hold</button>';
+    html += '<button class="btn btn-danger btn-sm" onclick="doAction(\'' + bill.QR_Value + '\',\'return\')">Return</button>';
+    if (currentUser.dept === 'Finance' || currentUser.role === 'Admin')
+      html += '<button class="btn btn-success btn-sm" onclick="doAction(\'' + bill.QR_Value + '\',\'complete\')">Complete</button>';
+  }
+  html += '</div>';
+  document.getElementById('actionButtons').innerHTML = html;
+}
+function doAction(qrValue, action) {
+  closeModal('billDetailModal');
+  var titles = { send: 'Forward Bill', hold: 'Hold Bill', return: 'Return Bill', complete: 'Mark Complete' };
+  document.getElementById('actionModalTitle').textContent = titles[action];
+  var html = '';
+  if (action === 'send') html = '<div class="form-group"><label>Forward To Department</label><select id="actionToDept"><option value="">Select...</option></select></div>';
+  if (action === 'hold') html = '<div class="form-group"><label>Hold Reason *</label><textarea id="actionHoldReason" rows="3" style="width:100%;padding:10px;border:1.5px solid #dde1ea;border-radius:8px;" placeholder="Reason for hold"></textarea></div>';
+  if (action === 'return') html = '<div class="form-group"><label>Return Reason *</label><textarea id="actionRemarks" rows="3" style="width:100%;padding:10px;border:1.5px solid #dde1ea;border-radius:8px;" placeholder="Reason for return"></textarea></div>';
+  html += '<div class="form-group"><label>Remarks (optional)</label><textarea id="actionRemarksMain" rows="2" style="width:100%;padding:10px;border:1.5px solid #dde1ea;border-radius:8px;" placeholder="Additional notes"></textarea></div>';
+  html += '<button class="btn btn-primary" onclick="submitAction(\'' + qrValue + '\',\'' + action + '\')">Confirm</button>';
+  html += '<button class="btn btn-secondary mt-2" onclick="closeModal(\'billActionModal\')">Cancel</button>';
+  document.getElementById('billActionContent').innerHTML = html;
+  openModal('billActionModal');
+  if (action === 'send') {
+    apiCall('getDepartments', {}).then(function (r) {
+      var depts = r.departments || [];
+      var sel = document.getElementById('actionToDept');
+      for (var i = 0; i < depts.length; i++) {
+        var o = document.createElement('option');
+        o.value = depts[i].name; o.textContent = depts[i].name; sel.appendChild(o);
+      }
+    });
+  }
+}
+function submitAction(qrValue, action) {
+  var toDept = action === 'send' ? (document.getElementById('actionToDept') || {}).value : '';
+  var hold = action === 'hold' ? (document.getElementById('actionHoldReason') || {}).value : '';
+  var ret = action === 'return' ? (document.getElementById('actionRemarks') || {}).value : '';
+  var remarks = (document.getElementById('actionRemarksMain') || {}).value || '';
+  if (action === 'send' && !toDept) { showToast('Please select a department.'); return; }
+  if (action === 'hold' && !hold) { showToast('Please enter a hold reason.'); return; }
+  if (action === 'return' && !ret) { showToast('Please enter a return reason.'); return; }
+  var am = { send: 'Sent', hold: 'Held', return: 'Returned', complete: 'Completed' };
+  apiCall('addJourneyEntry', {
+    qrValue: qrValue, action: am[action], toDept: toDept, fromDept: currentUser.dept,
+    byUser: currentUser.id, remarks: remarks, holdReason: hold || ret
+  }).then(function () {
+    closeModal('billActionModal'); showToast('Bill updated!'); loadDashboard();
+  });
+}
+
+// ── CREATE BILL ───────────────────────────────────────────────────────
+function previewFile(input) {
+  var file = input.files[0]; if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function (e) {
+    fileData = { base64: e.target.result.split(',')[1], name: file.name, mime: file.type };
+    document.getElementById('filePreview').innerHTML = file.type.indexOf('image/') === 0
+      ? '<img src="' + e.target.result + '" style="max-width:100%;border-radius:8px;max-height:120px;">'
+      : '<div style="padding:8px;background:#f0f4ff;border-radius:8px;font-size:.82rem;">Attached: ' + file.name + '</div>';
+  };
+  reader.readAsDataURL(file);
+}
+function submitCreateBill() {
+  var qrVal = document.getElementById('createQR').value.trim();
+  var billNo = document.getElementById('createBillNo').value.trim();
+  var date = document.getElementById('createDate').value;
+  var supplier = document.getElementById('createSupplier').value.trim();
+  var amount = document.getElementById('createAmount').value;
+  if (!qrVal || !billNo || !date || !supplier || !amount) { showMsg('createMsg', 'Please fill all required fields.'); return; }
+  var data = {
+    qrValue: qrVal, billNo: billNo, billReceiveDate: date, supplierName: supplier, billAmount: amount,
+    poNo: document.getElementById('createPO').value,
+    grnNo: document.getElementById('createGRN').value,
+    sqcNo: document.getElementById('createSQC').value
+  };
+  document.getElementById('createBtn').textContent = 'Creating...';
+  apiCall('createBill', {
+    data: data,
+    fileBase64: fileData ? fileData.base64 : null,
+    fileName: fileData ? fileData.name : null,
+    mimeType: fileData ? fileData.mime : null,
+    userInfo: currentUser
+  }).then(function (res) {
+    document.getElementById('createBtn').textContent = 'Create Bill';
+    if (res.success) {
+      showMsg('createMsg', 'Bill created! ID: ' + res.billID, 'success');
+      var flds = ['createQR', 'createBillNo', 'createDate', 'createSupplier', 'createAmount', 'createPO', 'createGRN', 'createSQC'];
+      for (var i = 0; i < flds.length; i++) document.getElementById(flds[i]).value = '';
+      document.getElementById('filePreview').innerHTML = ''; fileData = null;
+    } else { showMsg('createMsg', res.message); }
+  });
+}
+
+// ── QR MANAGER ────────────────────────────────────────────────────────
+function genQRs() {
+  var n = parseInt(document.getElementById('qrCount').value);
+  if (!n || n < 1 || n > 100) { showToast('Enter 1 to 100.'); return; }
+  document.getElementById('qrGenResult').innerHTML = '<div class="loader"><i class="fa fa-spinner"></i></div>';
+  apiCall('generateQRBatch', { count: n }).then(function (r) {
+    var ids = r.ids || [];
+    var html = '';
+    for (var i = 0; i < ids.length; i++)
+      html += '<div class="qr-sticker"><img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(ids[i]) + '" loading="lazy"><p>' + ids[i] + '</p></div>';
+    document.getElementById('qrGenResult').innerHTML =
+      '<p style="font-size:.82rem;color:#888;margin-bottom:8px;">' + ids.length + ' QR codes generated</p>' +
+      '<div class="qr-grid">' + html + '</div>' +
+      '<button class="btn btn-primary mt-2" onclick=\'printQRs(' + JSON.stringify(ids) + ')\'>Print PDF</button>';
+  });
+}
+function loadUnusedQRs() {
+  document.getElementById('unusedQRs').innerHTML = '<div class="loader"><i class="fa fa-spinner"></i></div>';
+  apiCall('getUnusedQRs', {}).then(function (r) {
+    var ids = r.ids || [];
+    if (!ids.length) { document.getElementById('unusedQRs').innerHTML = '<p style="color:#888">No unused QRs.</p>'; return; }
+    var show = ids.slice(0, 30);
+    var html = '';
+    for (var i = 0; i < show.length; i++)
+      html += '<div class="qr-sticker"><img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(show[i]) + '" loading="lazy"><p>' + show[i] + '</p></div>';
+    document.getElementById('unusedQRs').innerHTML =
+      '<p style="font-size:.82rem;color:#888;margin-bottom:8px;">' + ids.length + ' unused QRs</p>' +
+      '<div class="qr-grid">' + html + '</div>' +
+      '<button class="btn btn-primary mt-2" onclick=\'printQRs(' + JSON.stringify(show) + ')\'>Print PDF</button>';
+  });
+}
+function printQRs(ids) {
+  var doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+  var H = 20, cols = 6, rows = 13, mX = 10, mY = 10, gX = 5, gY = 3;
+  var proms = ids.map(function (id) {
+    return new Promise(function (resolve) {
+      var img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = function () { resolve({ img: img, id: id }); };
+      img.onerror = function () { resolve(null); };
+      img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(id);
+    });
+  });
+  showToast('Preparing PDF...');
+  Promise.all(proms).then(function (results) {
+    for (var i = 0; i < results.length; i++) {
+      var r = results[i]; if (!r) continue;
+      if (i > 0 && i % (cols * rows) === 0) doc.addPage();
+      var x = mX + (i % cols) * (H + gX + 10);
+      var y = mY + (Math.floor(i / cols) % rows) * (H + gY);
+      doc.addImage(r.img, 'PNG', x, y, H, H);
+      doc.setFontSize(5); doc.text(r.id, x + H + 1, y + H / 2, { baseline: 'middle' });
+    }
+    doc.save('UALPG_QR.pdf'); showToast('PDF downloaded!');
+  });
+}
+
+// ── PROFILE ───────────────────────────────────────────────────────────
+function uploadProfilePic(input) {
+  var file = input.files[0]; if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function (e) {
+    showToast('Uploading...');
+    apiCall('uploadProfilePic', { base64: e.target.result.split(',')[1], email: currentUser.email, mimeType: file.type }).then(function (r) {
+      document.getElementById('profilePic').src = r.url;
+      document.getElementById('headerAvatar').src = r.url;
+      currentUser.pic = r.url; saveSession(currentUser); showToast('Photo updated!');
+    });
+  };
+  reader.readAsDataURL(file);
+}
+function changePassword() {
+  var o = document.getElementById('oldPass').value;
+  var n = document.getElementById('newPass').value;
+  var c = document.getElementById('confPass').value;
+  if (!o || !n || !c) { showMsg('passMsg', 'Please fill all fields.'); return; }
+  if (n !== c) { showMsg('passMsg', 'Passwords do not match.'); return; }
+  if (n.length < 6) { showMsg('passMsg', 'Minimum 6 characters.'); return; }
+  apiCall('updatePassword', { email: currentUser.email, oldPass: o, newPass: n }).then(function (res) {
+    if (res.success) {
+      showMsg('passMsg', 'Password updated!', 'success');
+      document.getElementById('oldPass').value = '';
+      document.getElementById('newPass').value = '';
+      document.getElementById('confPass').value = '';
+    } else { showMsg('passMsg', res.message); }
+  });
+}
+</script>
+</body>
+</html>
