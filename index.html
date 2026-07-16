@@ -389,8 +389,13 @@ function startMainScanner() {
           document.getElementById('scanResult').innerHTML = '<div class="msg success">QR Found: ' + val + ' - Loading bill...</div>';
           apiCall('getBillByQR', { qrValue: val }).then(function (r) {
             scannerRunning = false;
-            if (r.success) { setTimeout(function () { viewBill(val); }, 500); }
-            else { document.getElementById('scanResult').innerHTML = '<div class="msg error">' + r.message + '</div>'; }
+            if (r.success) {
+              setTimeout(function () { viewBill(val); }, 500);
+            } else {
+              document.getElementById('scanResult').innerHTML =
+                '<div class="msg error">No bill exists yet for QR: ' + val + '</div>' +
+                '<button class="btn btn-primary mt-2" onclick="goToCreateWithQR(\'' + val + '\')">Create Bill with this QR</button>';
+            }
           });
         });
       },
@@ -411,6 +416,11 @@ function startMainScanner() {
       if (r && r.innerHTML.indexOf('Starting camera') > -1) r.innerHTML = '';
     }, 2000);
   });
+}
+function goToCreateWithQR(val) {
+  showPage('create');
+  document.getElementById('createQR').value = val;
+  showToast('QR carried over: ' + val);
 }
 function restartMainScanner() {
   scannerRunning = false;
